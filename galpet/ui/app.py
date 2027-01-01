@@ -24,7 +24,6 @@ from galpet.memory.context import ContextComposer
 from galpet.memory.store import Store
 from galpet.memory.worker import MemoryWorker
 from galpet.ocr_process import OCRProcessManager
-from galpet.recording import PreparedPlayback, consume_intro_request, load_intro
 from galpet.runtime import persist_stream, prepare_store, warm_up_llm
 from galpet.ui.polished_pet import CHATTINESS_LABELS, PetSpeechSink, PetWindow
 from galpet.voice import VoiceService, build_voice
@@ -54,8 +53,6 @@ class UiController:
         self.retired: list[dict] = []
         self._closed = False
         self._ocr_selector = None
-        self.recording: PreparedPlayback | None = None
-        self.recording_mode = False
 
     def attach(self, pet: PetWindow, service: LiveService | None) -> None:
         self.pet = pet
@@ -83,7 +80,6 @@ class UiController:
         if self.director is None:
             self.pet.show_error("未配置 API Key")
             return
-        self.end_recording()
         game_id = self.config.game.id
         self._cancel_active()
         if self.service is not None:
@@ -99,42 +95,11 @@ class UiController:
         self.pet.set_thinking()
 
     def stop_speaking(self) -> None:
-        self.end_recording()
         self._cancel_active()
         if self.service is not None:
             self.service.cancel_streams()
             self.service.set_paused(False)
         self.ui_queue.put(("idle", "", None))
-
-    def play_intro(self) -> None:
-        if self.pet is None:
-            return
-        if self.voice is None:
-            self.pet.show_error("语音播放尚未就绪")
-            return
-        try:
-            prepared = load_intro(self.config.data_dir, "fairy")
-        except (OSError, ValueError, KeyError) as exc:
-            self.pet.show_error(f"预录介绍尚未就绪：{exc}")
-            return
-        self.end_recording()
-        self._cancel_active()
-        if self.service is not None:
-            self.service.set_paused(True)
-            self.service.cancel_streams()
-        self.voice.engine.cancel()
-        self.recording_mode = True
-        self.recording = PreparedPlayback(prepared, PetSpeechSink(self.ui_queue, self.config.game.id),
-                                           self.voice.player).start()
-        self.pet.show_notice("3 秒后播放介绍，请切回游戏取景。")
-
-    def end_recording(self) -> None:
-        if self.recording is not None:
-            self.recording.cancel()
-            self.recording = None
-        if self.recording_mode and self.service is not None:
-            self.service.set_paused(False)
-        self.recording_mode = False
 
     def on_live_finished(self, game_id: str) -> None:
         # live 线程不能直接碰 Tk，投递到 UI 队列。
@@ -214,13 +179,6 @@ class UiController:
 
     # -------------------------------------------------------------------- tick
     def tick(self) -> None:
-        if consume_intro_request(self.config.data_dir):
-            self.play_intro()
-        if self.recording is not None and self.recording.done.is_set():
-            if self.recording.error is not None and self.pet is not None:
-                self.pet.show_error(str(self.recording.error))
-            self.recording = None
-            # 介绍播完仍保持录制模式，避免主动搭话打断风景镜头。
         if self.ocr is not None:
             self.ocr.ensure_running()
         for active in self.retired[:]:
@@ -235,7 +193,7 @@ class UiController:
                 persist_stream(self.store, game_id, branch_id, "user", stream)
                 if self.worker is not None:
                     self.worker.request(game_id, branch_id, force=True)
-                if self.service is not None and not self.recording_mode:
+                if self.service is not None:
                     self.service.set_paused(False)
                 if self.pet is not None:
                     if stream.error is not None:
@@ -250,7 +208,6 @@ class UiController:
         if self._closed:
             return
         self._closed = True
-        self.end_recording()
         self._cancel_active()
         for active in self.retired:
             active["stream"].wait_playback(0.5)
@@ -533,8 +490,6 @@ def run_session(config: AppConfig, llm: LLMClient | None,
             on_voice_volume=controller.set_voice_volume,
             on_close=controller.shutdown,
             on_stop=controller.stop_speaking,
-            on_play_intro=controller.play_intro,
-            on_end_recording=controller.end_recording,
             scale=config.ui.pet_scale,
             always_on_top=config.ui.always_on_top,
             chattiness=config.trigger.chattiness,

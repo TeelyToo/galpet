@@ -7,7 +7,8 @@
 ## Fairy 单角色版
 
 - 桌宠固定使用 Fairy 的角色卡、动态机械眼和中文语音。切换游戏时复用语音服务，剧情记忆仍按游戏隔离。
-- 73 项自动化测试通过。另用临时配置和隐藏窗口验证了菜单、缩放、七种表情和对应的语音请求，以及两款游戏之间的切换。未连接实际游戏或 GPT-SoVITS 服务试听。
+- 精简了右键菜单和语音播放流程。README 说明了本机文字提取的工作方式，并分别给出《绝区零》的预设用法和其他游戏的手动框选步骤。
+- 69 项自动化测试通过。用隐藏窗口和模拟画面验证了菜单、框选保存、取消和恢复默认区域。用模拟服务验证了提问、回复后恢复主动搭话、打断与退出。未连接真实游戏、在线聊天模型或 GPT-SoVITS 服务试听。
 
 ## 一、近期已落地更新与实现方式（2026-12-10 ~ 2026-12-11）
 
@@ -55,7 +56,7 @@
 | **官方 Gemini API 原生适配（流式 + 工具 + 思考签名）** | 原 Gemini 分支仅支持单轮非流式文本，丢弃多轮历史与 `tools`，首句无 `thinkingConfig` 控制，且缺少 `usageMetadata` 与 `MAX_TOKENS` 重试 | 在零改动 DeepSeek/OpenAI 路径前提下，新增原生 Gemini `v1beta` REST 协议适配：使用 `x-goog-api-key` 请求头复用 Keep-Alive 连接池与代理回退；通过 `parametersJsonSchema` 原生兼容记忆查询 `TOOLS` 与 `commit_memory_batch` 工具；多轮工具调用自动合并并行 `functionResponse` 并原样回传 `thoughtSignature`；接入 `:streamGenerateContent?alt=sse` 真流式逐句交付 TTS 并分离 `thought: true` 摘要；按模型代际自动映射 `thinkingConfig`（2.5 用 `thinkingBudget`，3+ 用 `thinkingLevel`，HTTP 400 自动降级重试）；补齐 `usageMetadata`（含 `cachedContentTokenCount`/`thoughtsTokenCount`）与 `MAX_TOKENS`/超窗压缩重试 | [client.py](../galpet/llm/client.py), [director.py](../galpet/interaction/director.py) |
 
 ### 5. 单元测试覆盖
-当前测试套件共 **73 项**全部通过（`.\.venv\Scripts\python.exe -m unittest discover -s tests -v`），近期新增测试文件：
+当前测试套件共 **69 项**全部通过（`.\.venv\Scripts\python.exe -m unittest discover -s tests -v`），近期新增测试文件：
 - [test_voice_speed.py](../tests/test_voice_speed.py)：缓存前置播放、权重变更缓存失效、打断即关闭活动 HTTP 响应。
 - [test_memory_optimization.py](../tests/test_memory_optimization.py)：OCR 数字/否定词保护、本地预筛选、FTS5 只读检索、工具去重、前台对话暂停后台整理、冷记忆分批慢删与新录入保护、命中累加、预测过期与核销、关联连带记命中。
 - [test_proactive_triggers.py](../tests/test_proactive_triggers.py)：同句防复读、`story_beat`、`new_character`、自适应退避与模式分类。

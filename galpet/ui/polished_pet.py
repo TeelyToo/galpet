@@ -131,8 +131,6 @@ class PolishedPetWindow:
         on_add_game: Callable[[], None] | None = None,
         on_open_debug: Callable[[], None] | None = None,
         on_stop: Callable[[], None] | None = None,
-        on_play_intro: Callable[[], None] | None = None,
-        on_end_recording: Callable[[], None] | None = None,
         on_toggle_ocr: Callable[[], None] | None = None,
         on_restart_ocr: Callable[[], None] | None = None,
         on_select_ocr_region: Callable[[], None] | None = None,
@@ -161,8 +159,6 @@ class PolishedPetWindow:
         self.on_close = on_close
         self.on_open_debug = on_open_debug
         self.on_stop = on_stop
-        self.on_play_intro = on_play_intro
-        self.on_end_recording = on_end_recording
         self.on_toggle_ocr = on_toggle_ocr
         self.on_restart_ocr = on_restart_ocr
         self.on_select_ocr_region = on_select_ocr_region
@@ -654,10 +650,6 @@ class PolishedPetWindow:
         self._menu_separator(panel)
         self._menu_item(panel, "✎  在气泡里输入", self._begin_input)
         self._menu_item(panel, "■  打断当前回复", self._stop)
-        if self.on_play_intro:
-            self._menu_item(panel, "▶  播放预录介绍（约40秒）", self.on_play_intro)
-        if self.on_end_recording:
-            self._menu_item(panel, "结束录制模式", self.on_end_recording)
         self._menu_item(panel, f"选择游戏 · {self.game_title}", self.on_switch_game)
         if self.on_add_game:
             self._menu_item(panel, "＋ 添加游戏 (.exe)...", self.on_add_game)
@@ -889,7 +881,7 @@ class PolishedPetWindow:
                 if kind == "utterance" and not payload.ui_cancelled:
                     self._show_utterance(payload)
                 elif kind == "interrupt":
-                    # 调用方（ask / stop / play_intro）已在主线程同步更新气泡文案，
+                    # 调用方（ask / stop）已在主线程同步更新气泡文案，
                     # 这里不再用旧流的 interrupt 覆盖新状态，防止吞掉“思考中”或新回复。
                     pass
                 elif kind == "idle":
