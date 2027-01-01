@@ -1,0 +1,49 @@
+[llm]
+provider = "openai"
+base_url = ""
+text_model = ""
+api_key_env = "GALPET_API_KEY"
+
+[games.zzz]
+title = "绝区零"
+process = "ZenlessZoneZero.exe"
+ocr_profile = "zzz"
+
+[agent]
+# 首句快速回应默认关闭思考链（支持该参数的模型可明显降低首句开口延迟）
+fast_disable_thinking = true
+
+[memory]
+# 保持 80 条成批整理以节省 token；有前台对话任务时后台自动暂缓整理
+after_reply_min_events = 80
+# 收紧库容量并按冷热分层：零命中旧记忆直接按顺序淘汰，高频命中条目压缩归档保留
+stored_fact_limit = 300
+stored_association_limit = 300
+stored_character_limit = 80
+stored_scene_limit = 120
+important_character_hits = 8
+open_prediction_limit = 20
+# 按最旧顺序慢慢删：每轮整理单表最多删 20 条零命中条目，并保护最新 40 条新录入记忆
+prune_batch_limit = 20
+recent_protect_count = 40
+
+[trigger]
+# 0 关闭主动搭话；1 低 / 2 中 / 3 高 / 4 超高
+chattiness = 2
+# 剧情节拍：连续读满 4 句新对白后停顿约 12 秒即自然接话
+beat_min_lines = 4
+beat_pause_seconds = 12
+new_character_enabled = true
+adaptive_backoff = true
+
+[voice]
+enabled = true
+auto_start = false
+server_dir = ""
+server_python = "runtime/python.exe"
+prebuffer_ms = 200
+cache_max_mb = 128
+cache_keep_seconds = 604800
+
+[characters.fairy]
+endpoint = "http://127.0.0.1:9880"
